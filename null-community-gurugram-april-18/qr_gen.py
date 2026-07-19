@@ -3,7 +3,7 @@ import qrcode
 links = {
     "linkedin": "https://www.linkedin.com/in/ayan-ambesh/",
     "github": "https://github.com/AYAN-AMBESH",
-    "telegram" :"https://t.me/joinvhat/AmwdvEAc48xN_P0xRaR",
+    "website": "https://whokilledtulpa.com",
 }
 
 for name, url in links.items():

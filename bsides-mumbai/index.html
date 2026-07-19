@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Splice - BSides Mumbai</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/reset.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/reveal.min.css">
+    <link rel="stylesheet" href="css/theme.css" id="theme">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/plugin/highlight/monokai.min.css">
+</head>
+<body>
+    <div class="reveal">
+        <div class="slides">
+            <!-- Slide 1: Title -->
+            <section class="center-content">
+                <h1>Splice</h1>
+                <h3>Authorization-Enforced<br>Intercepting Proxy</h3>
+                <img src="splice.jfif" alt="Splice Logo" class="hero-logo">
+                <div class="author-block">
+                    <p>Presented by <strong>Ayan Ambesh</strong> (<a href="https://whokilledtulpa.com">whokilledtulpa</a>)</p>
+                    <p>BSides Mumbai</p>
+                </div>
+            </section>
+            
+            <!-- Slide 2: What is Splice? -->
+            <section class="left-align-content">
+                <h2>What is Splice?</h2>
+                <div class="shell-box">
+                    <ul>
+                        <li>A MITM HTTP/HTTPS proxy for <strong>authorized</strong> security testing.</li>
+                        <li>Fills the Burp / ZAP / mitmproxy slot.</li>
+                        <li>Written entirely in the <strong>Mutant</strong> language.</li>
+                        <li>Running on the <code>dev-sec</code> secure-networking runtime.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Slide 3: The Problem -->
+            <section class="left-align-content">
+                <h2>The Problem</h2>
+                <p>In general-purpose intercept proxies like Burp:</p>
+                <div class="shell-box">
+                    <ul>
+                        <li>Scope is just an <strong>advisory UI hint</strong>.</li>
+                        <li>One fat-fingered click and you're <span class="highlight-red">out of bounds</span>.</li>
+                        <li>Post-engagement compliance and audit trails are bolted on.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Slide 4: Feature 1 - Enforced Policy -->
+            <section class="left-align-content">
+                <h2>1. Enforced Scope Policy</h2>
+                <p>Scope is enforced policy, not a hint.</p>
+                <div class="shell-box">
+                    <ul>
+                        <li>Every request is evaluated against <code>policy/scope.rego</code>.</li>
+                        <li>Done <em>before</em> it can reach the forwarding path.</li>
+                        <li>An out-of-scope host is <strong>literally unreachable</strong>.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Slide 4b: Feature 1 - Policy Code -->
+            <section class="left-align-content">
+                <h2>Policy as Code</h2>
+                <p>Example <code>policy/scope.rego</code></p>
+                <pre><code class="language-rego" data-trim data-noescape>
+package splice.scope
+
+default allow = false
+
+allow {
+    input.host == "target.company.com"
+}
+                </code></pre>
+            </section>
+            
+            <!-- Slide 5: Feature 1 - Audit Trail -->
+            <section class="left-align-content">
+                <h2>Compliance Built-In</h2>
+                <p>Every allow/deny is traceable via <code>policy_trace</code>, creating a compliance artifact that proves you stayed inside the Rules of Engagement.</p>
+                <div class="shell-box code-like">
+                    <div class="code-title">splice-audit.log</div>
+                    <div class="highlight-green">[ALLOW] GET https://target.company.com/</div>
+                    <div class="highlight-red">[DENY] GET https://out-of-scope.com/</div>
+                </div>
+            </section>
+
+            <!-- Slide 6: Feature 2 - Real Graph -->
+            <section class="left-align-content">
+                <h2>2. The Site Map is a Real Graph</h2>
+                <p>Endpoints, parameters, and findings become nodes and edges in an embedded graph DB (<code>db_*</code>).</p>
+                
+                <blockquote>
+                    "What is the chain from an unauthenticated entry point to this sensitive sink?"
+                </blockquote>
+                
+                <p class="small-text">
+                    Instead of correlating a flat tree and a separate issue list by hand, <code>db_shortest_path</code> answers this instantly.
+                </p>
+            </section>
+
+            <!-- Slide 7: Feature 3 - Sandboxed Plugins -->
+            <section class="left-align-content">
+                <h2>3. Sandboxed Lua Plugins</h2>
+                <div class="shell-box">
+                    <ul>
+                        <li>Hot-loadable check plugins in <code>plugins/*.lua</code>.</li>
+                        <li>Burp-extension power <strong>without the JVM</strong>.</li>
+                        <li>The signed core binary never changes when you add a check.</li>
+                    </ul>
+                </div>
+                <p class="small-text">
+                    Match/replace, secret hunting, and session state come from the runtime's <code>regex_*</code> / <code>cache_*</code> builtins.
+                </p>
+            </section>
+
+            <!-- Slide 8: Why Mutant? -->
+            <section class="left-align-content">
+                <h2>Why the Mutant substrate matters</h2>
+                <div class="shell-box">
+                    <ul>
+                        <li><strong>One signed, encrypted, cross-compiled binary.</strong></li>
+                        <li>Drop it on a client box — no Python/Java/Node.</li>
+                        <li>No dependency tree. Tamper-evident and provenance-stamped.</li>
+                    </ul>
+                </div>
+                <p class="small-text">Policy is a version-controlled file, diffable like any other artifact.</p>
+            </section>
+
+            <!-- Slide 9: Directory Layout -->
+            <section class="left-align-content">
+                <h2>Splice Architecture</h2>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Path</th>
+                            <th>Purpose</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>splice.mut</code></td>
+                            <td>Core tool: policy engine, graph DB, proxy loop.</td>
+                        </tr>
+                        <tr>
+                            <td><code>splice.config.json</code></td>
+                            <td>Runtime config: mode, bind address, paths.</td>
+                        </tr>
+                        <tr>
+                            <td><code>policy/scope.rego</code></td>
+                            <td>The enforced Rules of Engagement.</td>
+                        </tr>
+                        <tr>
+                            <td><code>plugins/*.lua</code></td>
+                            <td>Hot-loadable check plugins.</td>
+                        </tr>
+                        <tr>
+                            <td><code>splice-audit.log</code></td>
+                            <td>On-disk decision trail (ALLOW/DENY).</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- Slide 10: Conclusion -->
+            <section class="center-content">
+                <h2>Conclusion</h2>
+                <div class="shell-box">
+                    <p>Security tooling shouldn't be the weakest link.</p>
+                    <p><strong>Splice enforces your RoE.</strong></p>
+                    <div style="margin-top: 1.5rem;">
+                        <a href="https://github.com/AYAN-AMBESH/splice">github.com/AYAN-AMBESH/splice</a>
+                    </div>
+                </div>
+                <div class="author-block">
+                    <p>Thank You.</p>
+                    <p><a href="https://whokilledtulpa.com">whokilledtulpa.com</a> | Ayan Ambesh</p>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/reveal.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/plugin/notes/notes.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/plugin/markdown/markdown.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/plugin/highlight/highlight.js"></script>
+    <script>
+        Reveal.initialize({
+            hash: true,
+            plugins: [ RevealMarkdown, RevealHighlight, RevealNotes ],
+            transition: 'slide',
+            backgroundTransition: 'fade'
+        });
+    </script>
+</body>
+</html>
